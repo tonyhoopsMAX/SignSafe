@@ -1,0 +1,6 @@
+{
+  "name": "SignSafe",
+  "description": "Quote-verified freelance contract risk reviewer with payment, deadline, and negotiation script analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

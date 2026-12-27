@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">SignSafe</string>
+    <string name="app_tagline">Freelancer Edition</string>
+    <string name="legal_disclaimer">Informational only — SignSafe is not a lawyer and does not provide legal advice.</string>
+    <string name="ack_label">I understand this is informational, not legal advice.</string>
+    <string name="redaction_notice">Check confidentiality obligations first and redact sensitive personal, banking, and identity information.</string>
+    <string name="upload_limits">Supports PDF, DOCX, TXT, or pasted text • Max 25 MB • Max 20 pages</string>
+</resources>

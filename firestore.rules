@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserQuota(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.freeScanUsed is bool &&
+             data.creditsRemaining is int &&
+             data.creditsRemaining >= 0 &&
+             data.creditsRemaining <= 25 &&
+             data.dailyScanCount is int &&
+             data.dailyScanCount >= 0 &&
+             data.dailyScanCount <= 15 &&
+             data.dailyWindowDate is string &&
+             data.dailyWindowDate.size() == 10 &&
+             data.dailyWindowDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMoneyMap(money) {
+      return money is map &&
+             money.keys().hasAll(['totalFee', 'currency', 'paymentDue', 'killFee', 'lateFee']) &&
+             money.keys().hasOnly(['totalFee', 'currency', 'paymentDue', 'killFee', 'lateFee']) &&
+             money.totalFee is string && money.totalFee.size() <= 300 &&
+             money.currency is string && money.currency.size() <= 100 &&
+             money.paymentDue is string && money.paymentDue.size() <= 300 &&
+             money.killFee is string && money.killFee.size() <= 300 &&
+             money.lateFee is string && money.lateFee.size() <= 300;
+    }
+
+    function isValidDeadlinesMap(deadlines) {
+      return deadlines is map &&
+             deadlines.keys().hasAll(['dates', 'noticePeriods', 'renewalTerms', 'missedDeadlineConsequences']) &&
+             deadlines.keys().hasOnly(['dates', 'noticePeriods', 'renewalTerms', 'missedDeadlineConsequences']) &&
+             deadlines.dates is string && deadlines.dates.size() <= 400 &&
+             deadlines.noticePeriods is string && deadlines.noticePeriods.size() <= 400 &&
+             deadlines.renewalTerms is string && deadlines.renewalTerms.size() <= 400 &&
+             deadlines.missedDeadlineConsequences is string && deadlines.missedDeadlineConsequences.size() <= 500;
+    }
+
+    function isValidAnalysis(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.originalFilename is string &&
+             data.originalFilename.size() >= 1 &&
+             data.originalFilename.size() <= 200 &&
+             data.fileDeleted is bool &&
+             data.fileDeleted == true &&
+             data.documentTypeDetected is string &&
+             data.documentTypeDetected.size() >= 1 &&
+             data.documentTypeDetected.size() <= 120 &&
+             data.riskScore is int &&
+             data.riskScore >= 0 &&
+             data.riskScore <= 100 &&
+             data.verdict is string &&
+             data.verdict in ['LOOKS_BALANCED', 'REVIEW_CAREFULLY', 'HIGH_RISK_REVIEW'] &&
+             data.summary is string &&
+             data.summary.size() >= 1 &&
+             data.summary.size() <= 1200 &&
+             isValidMoneyMap(data.money) &&
+             isValidDeadlinesMap(data.deadlines) &&
+             data.checks is list &&
+             data.checks.size() >= 1 &&
+             data.checks.size() <= 12 &&
+             data.checks[0] is map &&
+             data.missingClauses is list &&
+             data.missingClauses.size() <= 25 &&
+             (data.missingClauses.size() == 0 || data.missingClauses[0] is string) &&
+             data.negotiationScripts is list &&
+             data.negotiationScripts.size() <= 16 &&
+             (data.negotiationScripts.size() == 0 || data.negotiationScripts[0] is map) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'freeScanUsed', 'creditsRemaining',
+                         'dailyScanCount', 'dailyWindowDate', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'freeScanUsed', 'creditsRemaining',
+                         'dailyScanCount', 'dailyWindowDate', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserQuota(incoming(), userId) &&
+                       incoming().creditsRemaining <= 1 &&
+                       (
+                         (incoming().freeScanUsed == false && incoming().dailyScanCount == 0) ||
+                         (incoming().freeScanUsed == true && incoming().dailyScanCount == 1)
+                       );
+
+      allow update: if isOwner(userId) &&
+                       isValidUserQuota(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       !(existing().freeScanUsed == true && incoming().freeScanUsed == false) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'freeScanUsed', 'creditsRemaining', 'dailyScanCount', 'dailyWindowDate', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId);
+
+      match /analyses/{analysisId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'originalFilename', 'fileDeleted', 'documentTypeDetected',
+                           'riskScore', 'verdict', 'summary', 'money', 'deadlines',
+                           'checks', 'missingClauses', 'negotiationScripts', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'originalFilename', 'fileDeleted', 'documentTypeDetected',
+                           'riskScore', 'verdict', 'summary', 'money', 'deadlines',
+                           'checks', 'missingClauses', 'negotiationScripts', 'createdAt'
+                         ]) &&
+                         isValidAnalysis(incoming(), userId);
+
+        allow update: if false;
+
+        allow delete: if isOwner(userId);
+      }
+    }
+  }
+}

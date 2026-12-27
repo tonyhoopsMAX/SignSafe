@@ -1,0 +1,64 @@
+{
+  "entities": {
+    "UserQuotaProfile": {
+      "title": "UserQuotaProfile",
+      "description": "Tracks per-user free scan allowance, development test credits, and daily scan rate limits.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "freeScanUsed": { "type": "boolean", "description": "Whether the one-time free full scan has been consumed." },
+        "creditsRemaining": { "type": "integer", "description": "Available scan credits (0-25)." },
+        "dailyScanCount": { "type": "integer", "description": "Number of scans performed in the current UTC day window." },
+        "dailyWindowDate": { "type": "string", "description": "UTC date string YYYY-MM-DD for the daily scan counter." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when profile was initialized." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the latest quota update." }
+      },
+      "required": ["userId", "freeScanUsed", "creditsRemaining", "dailyScanCount", "dailyWindowDate", "createdAt", "updatedAt"]
+    },
+    "ContractAnalysisReport": {
+      "title": "ContractAnalysisReport",
+      "description": "Validated quote-verified contract risk analysis report. Never stores raw contract text or source files.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "originalFilename": { "type": "string", "description": "Original uploaded or pasted filename." },
+        "fileDeleted": { "type": "boolean", "description": "Always true to confirm source document was discarded from memory." },
+        "documentTypeDetected": { "type": "string", "description": "Detected contract classification." },
+        "riskScore": { "type": "integer", "description": "Server-verified deterministic risk score (0-100)." },
+        "verdict": { "type": "string", "enum": ["LOOKS_BALANCED", "REVIEW_CAREFULLY", "HIGH_RISK_REVIEW"] },
+        "summary": { "type": "string", "description": "One-sentence summary from the freelancer perspective." },
+        "money": { "type": "object", "description": "Extracted fee, currency, payment due, kill fee, and late fee fields." },
+        "deadlines": { "type": "object", "description": "Extracted dates, notice periods, renewal terms, and consequences." },
+        "checks": { "type": "array", "description": "All 8 verified freelancer risk checks." },
+        "missingClauses": { "type": "array", "description": "Missing freelancer protection clauses." },
+        "negotiationScripts": { "type": "array", "description": "Copy-ready negotiation scripts for verified findings only." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when analysis was saved." }
+      },
+      "required": [
+        "userId",
+        "originalFilename",
+        "fileDeleted",
+        "documentTypeDetected",
+        "riskScore",
+        "verdict",
+        "summary",
+        "money",
+        "deadlines",
+        "checks",
+        "missingClauses",
+        "negotiationScripts",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserQuotaProfile" },
+      "description": "Per-user allowance and daily rate-limit state."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/ContractAnalysisReport" },
+      "description": "User-owned history of validated contract risk reports."
+    }
+  }
+}
